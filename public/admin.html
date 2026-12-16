@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Bank</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #121212;
+            color: #f5f5f5;
+            padding: 20px;
+            max-width: 660px;
+            margin: auto;
+        }
+        .card {
+            background: #1e1e1e;
+            padding: 16px;
+            border-radius: 10px;
+            margin-bottom: 18px;
+            border: 1px solid #333;
+        }
+        h2, h3, p {
+            margin-top: 0;
+        }
+        input, button {
+            width: 100%;
+            padding: 10px 12px;
+            margin: 6px 0;
+            border-radius: 6px;
+            border: 1px solid #383838;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+        input {
+            background: #2a2a2a;
+            color: #fff;
+            outline: none;
+        }
+        button {
+            background: #dc2626;
+            color: #fff;
+            border: none;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #b91c1c;
+        }
+        .btn-gray {
+            background: #4b5563;
+        }
+        .btn-gray:hover {
+            background: #374151;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+        th, td {
+            border: 1px solid #333;
+            padding: 8px;
+            text-align: left;
+        }
+        tr:hover {
+            background: #262626;
+        }
+        .hidden {
+            display: none;
+        }
+        .note {
+            color: #9ca3af;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .topbar h2 {
+            margin: 0;
+        }
+        .topbar button {
+            width: auto;
+            margin: 0;
+            padding: 8px 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loginBox" class="card">
+        <h2>Dang Nhap Admin</h2>
+        <p class="note">Nhap ten tai khoan va mat khau de truy cap trang quan tri.</p>
+        <input type="text" id="admUser" placeholder="Ten tai khoan">
+        <input type="password" id="admPass" placeholder="Mat khau">
+        <button onclick="loginAdmin()">Dang Nhap</button>
+    </div>
+
+    <div id="panel" class="hidden">
+        <div class="topbar">
+            <h2>Quan Tri Bank</h2>
+            <div style="display:flex; gap:8px;">
+                <button class="btn-gray" onclick="resetServer()">Reset Server</button>
+                <button class="btn-gray" onclick="logoutAdmin()">Thoat</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>1. Tao Tai Khoan / Cap STK / Chinh Tien</h3>
+            <input type="text" id="uStk" placeholder="So tai khoan - STK (VD: 1003)">
+            <input type="text" id="uName" placeholder="Ten chu tai khoan">
+            <input type="number" id="uAge" placeholder="Tuoi">
+            <input type="text" id="uPin" placeholder="Ma PIN (VD: 1234)">
+            <input type="number" id="uBalance" placeholder="So du (VND)">
+            <input type="number" id="uSaving" placeholder="Tien tiet kiem (VND)">
+            <input type="number" id="uLoan" placeholder="No vay (VND)">
+            <button onclick="saveUser()">Luu Tai Khoan</button>
+            <p class="note">Bam vao mot dong trong danh sach ben duoi de sua nhanh.</p>
+        </div>
+
+        <div class="card">
+            <h3>2. Chinh Lai Suat (%)</h3>
+            <label>Lai suat tiet kiem (%):</label>
+            <input type="number" id="savingRate" step="0.1">
+            <label>Lai suat vay (%):</label>
+            <input type="number" id="loanRate" step="0.1">
+            <button onclick="updateRates()">Luu Lai Suat</button>
+        </div>
+
+        <div class="card">
+            <h3>3. Danh Sach Tai Khoan</h3>
+            <table id="userTable">
+                <thead>
+                    <tr>
+                        <th>STK</th>
+                        <th>Ten</th>
+                        <th>Tuoi</th>
+                        <th>PIN</th>
+                        <th>So du</th>
+                        <th>TK / No</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let creds = null;
+
+        async function loginAdmin() {
+            const username = document.getElementById('admUser').value.trim();
+            const password = document.getElementById('admPass').value.trim();
+
+            const res = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                return alert(data.message || 'Dang nhap that bai!');
+            }
+
+            creds = { username, password };
+            document.getElementById('loginBox').classList.add('hidden');
+            document.getElementById('panel').classList.remove('hidden');
+            await loadData();
+        }
+
+        function logoutAdmin() {
+            creds = null;
+            document.getElementById('panel').classList.add('hidden');
+            document.getElementById('loginBox').classList.remove('hidden');
+            document.getElementById('admPass').value = '';
+        }
+
+        async function loadData() {
+            if (!creds) return;
+            const res = await fetch('/api/admin/data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(creds)
+            });
+            const data = await res.json();
+
+            if (!data.success) return;
+
+            document.getElementById('savingRate').value = data.db.settings.savingRate;
+            document.getElementById('loanRate').value = data.db.settings.loanRate;
+
+            const tbody = document.querySelector('#userTable tbody');
+            tbody.innerHTML = '';
+
+            Object.values(data.db.users).forEach(u => {
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+                tr.innerHTML = `
+                    <td><b>${u.stk}</b></td>
+                    <td>${u.name}</td>
+                    <td>${u.age || 0}</td>
+                    <td>${u.pin}</td>
+                    <td>${Number(u.balance || 0).toLocaleString('vi-VN')}d</td>
+                    <td>TK: ${Number(u.saving || 0).toLocaleString('vi-VN')}<br>No: ${Number(u.loan || 0).toLocaleString('vi-VN')}</td>
+                `;
+                tr.onclick = () => fillForm(u.stk, u.name, u.age || 0, u.pin, u.balance || 0, u.saving || 0, u.loan || 0);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function fillForm(stk, name, age, pin, bal, sav, loan) {
+            document.getElementById('uStk').value = stk;
+            document.getElementById('uName').value = name;
+            document.getElementById('uAge').value = age;
+            document.getElementById('uPin').value = pin;
+            document.getElementById('uBalance').value = bal;
+            document.getElementById('uSaving').value = sav;
+            document.getElementById('uLoan').value = loan;
+        }
+
+        async function saveUser() {
+            if (!creds) return;
+            const payload = {
+                ...creds,
+                stk: document.getElementById('uStk').value.trim(),
+                name: document.getElementById('uName').value.trim(),
+                age: document.getElementById('uAge').value.trim(),
+                pin: document.getElementById('uPin').value.trim(),
+                balance: document.getElementById('uBalance').value.trim(),
+                saving: document.getElementById('uSaving').value.trim(),
+                loan: document.getElementById('uLoan').value.trim()
+            };
+
+            const res = await fetch('/api/admin/update-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                return alert(data.message || 'Loi luu tai khoan!');
+            }
+
+            alert('Da luu tai khoan!');
+            await loadData();
+        }
+
+        async function updateRates() {
+            if (!creds) return;
+            const savingRate = document.getElementById('savingRate').value;
+            const loanRate = document.getElementById('loanRate').value;
+
+            const res = await fetch('/api/admin/update-rates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...creds, savingRate, loanRate })
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                return alert(data.message || 'Loi cap nhat lai suat!');
+            }
+
+            alert('Da luu lai suat!');
+        }
+
+        async function resetServer() {
+            if (!creds) return;
+            if (!confirm('Reset toan bo du lieu ve mac dinh?')) return;
+
+            const res = await fetch('/api/admin/reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(creds)
+            });
+            const data = await res.json();
+
+            alert(data.message || 'Da reset server!');
+            await loadData();
+        }
+    </script>
+</body>
+</html>
